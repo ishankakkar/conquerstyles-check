@@ -70,7 +70,7 @@ async function openMcp({ key, url, fetchImpl = fetch, timeoutMs = 12e4 }) {
   let n = 2;
   return {
     async call(tool, args) {
-      const { r, t } = await post({ jsonrpc: "2.0", id: n++, method: "tools/call", params: { name: tool, arguments: { args } } }, sid);
+      const { r, t } = await post({ jsonrpc: "2.0", id: n++, method: "tools/call", params: { name: tool, arguments: args } }, sid);
       const j = parse(t);
       if (!j) throw new Error(`${tool}: unreadable reply (status ${r.status}).`);
       if (j.error) throw new Error(`${tool}: ${j.error.message || "error"}`);
@@ -83,7 +83,7 @@ async function openMcp({ key, url, fetchImpl = fetch, timeoutMs = 12e4 }) {
           result = text;
         }
       }
-      if (j.result?.isError) throw new Error(`${tool}: ${(typeof result === "string" ? result : JSON.stringify(result)).slice(0, 300)}`);
+      if (j.result?.isError) throw new Error(typeof result === "string" ? result.slice(0, 300) : result?.message || JSON.stringify(result).slice(0, 300));
       return result;
     }
   };
@@ -110,7 +110,7 @@ function expandPaths(spec, cwd = process.cwd()) {
       walk(cwd, all);
       all = all.map((f) => import_node_path.default.relative(cwd, f).split(import_node_path.default.sep).join("/"));
     }
-    const re = new RegExp("^" + p.replace(/\\/g, "/").replace(/[.+^${}()|[\]]/g, "\\$&").replace(/\*\*\//g, "(?:.*/)?").replace(/\*\*/g, ".*").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]") + "$");
+    const re = new RegExp("^" + p.replace(/\\/g, "/").replace(/\*\*\/|\*\*|\*|\?|[.+^${}()|[\]]/g, (c) => ({ "**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]" })[c] || "\\" + c) + "$");
     for (const f of all) if (re.test(f)) out.add(f);
   }
   return [...out].sort();
@@ -120,7 +120,7 @@ function readPage(file, cwd = process.cwd()) {
   if (buf.length > MAX_BYTES) return { file, tooBig: true };
   return { file, html: buf.toString("utf8") };
 }
-var esc = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+var esc = (s) => String(s ?? "").replace(/</g, "&lt;").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
 function launchFindings(r) {
   const fails = [];
   const confirm = [];
@@ -133,7 +133,11 @@ function launchFindings(r) {
   return { fails, confirm };
 }
 function pageFindings(r) {
-  return (r?.findings || []).filter((f) => !f.severity || f.severity === "fail").map((f) => ({ where: f.where || "", what: [f.rule, f.measure].filter(Boolean).join(": "), fix: f.fix || "" }));
+  if (!r?.failures && !r?.findings) throw new Error("check_page: the reply has no list of failures, so nothing can be said about this page.");
+  return (r.failures || r.findings).filter((f) => (f.status || f.severity || "fail") === "fail").map((f) => {
+    const seen = f.elements || [];
+    return { where: f.element || f.where || seen[0]?.element || "", what: [f.rule, f.measure || seen[0]?.measure].filter(Boolean).join(": ") + (seen.length > 1 ? ` (and ${seen.length - 1} more)` : ""), fix: f.fix || "" };
+  });
 }
 function buildSummary({ launch, pages = [], failOn = "none" }) {
   const L = [MARKER, "## ConquerStyles check", ""];
@@ -165,7 +169,12 @@ function buildSummary({ launch, pages = [], failOn = "none" }) {
         notes.push(`- \`${p.file}\`: skipped (${esc(p.skipped)})`);
         continue;
       }
-      for (const f of pageFindings(p.result)) all.push({ ...f, file: p.file });
+      try {
+        for (const f of pageFindings(p.result)) all.push({ ...f, file: p.file });
+      } catch (e) {
+        notes.push(`- \`${p.file}\`: could not be read (${esc(e.message)})`);
+        p.result = null;
+      }
     }
     total += all.length;
     if (all.length) L.push("| File | Where | What we found | How to fix it |", "|---|---|---|---|", ...all.map((f) => `| \`${esc(f.file)}\` | ${esc(f.where)} | ${esc(f.what)} | ${esc(f.fix)} |`));
