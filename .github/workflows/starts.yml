@@ -1,0 +1,15 @@
+name: The action starts
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  starts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p dist-test && printf '<!doctype html><title>Test</title><h1>Hello</h1>' > dist-test/index.html
+      - id: check
+        uses: ./
+        continue-on-error: true
+        with:
+          key: ${{ secrets.CONQUERSTYLES_KEY || 'none' }}
+          paths: dist-test/*.html
