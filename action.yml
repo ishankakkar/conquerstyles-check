@@ -1,0 +1,35 @@
+name: ConquerStyles check
+description: "Advice on a preview or built pages: accessibility, search and sharing, icons, error pages and design rules."
+author: BuyLifetimeApps
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  key:
+    description: Your ConquerStyles key. Store it as a repository secret.
+    required: true
+  url:
+    description: The deployed preview URL to check before launch.
+    required: false
+  paths:
+    description: Built HTML files to check, one per line or comma separated. Simple globs work, for example dist/**/*.html.
+    required: false
+  style_id:
+    description: Optional saved Style id. Reserved; the current checks do not take it, so it is not sent.
+    required: false
+  fail_on:
+    description: "none (default: advice only) or fail (fail the job when something is found)."
+    required: false
+    default: none
+  github_token:
+    description: Token used to update the pull request comment.
+    required: false
+    default: ${{ github.token }}
+outputs:
+  findings:
+    description: Number of things to fix.
+  score:
+    description: The launch score from 0 to 100, when url was given.
+runs:
+  using: node24
+  main: dist/index.js
