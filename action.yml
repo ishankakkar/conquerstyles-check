@@ -1,5 +1,5 @@
 name: ConquerStyles check
-description: "Advice on a preview or built pages: accessibility, search and sharing, icons, error pages and design rules."
+description: "One consistent style across everything your AI makes. Launch audit on every pull request."
 author: BuyLifetimeApps
 branding:
   icon: check-circle

@@ -13,7 +13,7 @@ You need a ConquerStyles account (a free one is enough to start) and a key from 
 ```yaml
 name: ConquerStyles check
 on: pull_request
-permissions: { pull-requests: write }
+permissions: { contents: read, pull-requests: write }
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -33,6 +33,8 @@ jobs:
 | `fail_on` | `none` (default: advice only) or `fail`. |
 
 Outputs: `findings` (things to fix) and, when `url` is given, `score`.
+
+What it sends: the preview address or the pages you name, with your key, to mcp.conquerstyles.com. Each check counts towards what your plan includes. [Privacy](https://conquerstyles.com/legal/privacy/) · [How to set it up](https://conquerstyles.com/docs/github-action/)
 
 ## About ConquerStyles
 
